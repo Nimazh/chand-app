@@ -1,5 +1,5 @@
 [versions]
-agp = "8.5.0"
+agp = "8.6.1"
 kotlin = "1.9.24"
 composeCompiler = "1.5.14"
 coreKtx = "1.13.1"

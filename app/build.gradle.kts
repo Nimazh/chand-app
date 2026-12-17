@@ -15,14 +15,14 @@ val releaseSigningReady = listOf(
 
 android {
     namespace = "com.chand.app"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.chand.app"
         minSdk = 23
-        targetSdk = 34
-        versionCode = 3
-        versionName = "1.0.0-beta.2"
+        targetSdk = 35
+        versionCode = 4
+        versionName = "1.0.0-beta.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
