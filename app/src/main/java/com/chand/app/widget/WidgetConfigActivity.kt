@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -84,6 +86,8 @@ class WidgetConfigActivity : ComponentActivity() {
         }
 
         val preferences = PreferencesManager(this)
+        // Android 15 draws apps edge to edge when targeting API 35; opt in on every version and pad for the system bars.
+        enableEdgeToEdge()
         setContent {
             ChandTheme {
                 WidgetConfigurationScreen(
@@ -179,6 +183,7 @@ private fun WidgetConfigurationScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(AppleBackground)
+            .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {

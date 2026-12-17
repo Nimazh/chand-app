@@ -21,6 +21,39 @@ data class PriceItem(
     val isPositiveChange: Boolean get() = change24hPercent >= 0
 
     /**
+     * Applies a newer quote for this asset while keeping the day's change and range consistent with it.
+     * The previous close implied by the current quote stays fixed, so the change amount, change percent,
+     * high and low all describe the new price rather than the older snapshot they came with.
+     */
+    fun withLatestPrice(newPriceTomans: Long, updatedAtEpochMs: Long): PriceItem {
+        if (newPriceTomans <= 0) return this
+        val previousClose = impliedPreviousClose()
+            ?: return copy(priceTomans = newPriceTomans, lastUpdatedEpochMs = updatedAtEpochMs)
+        val newChange = newPriceTomans - previousClose
+        val newPercent = Math.round(newChange * 10_000.0 / previousClose) / 100.0
+        return copy(
+            priceTomans = newPriceTomans,
+            lastUpdatedEpochMs = updatedAtEpochMs,
+            changeAmount = newChange,
+            change24hPercent = newPercent,
+            high24h = if (high24h > 0) maxOf(high24h, newPriceTomans) else high24h,
+            low24h = if (low24h > 0) minOf(low24h, newPriceTomans) else low24h
+        )
+    }
+
+    private fun impliedPreviousClose(): Long? {
+        if (priceTomans <= 0) return null
+        val amount = changeAmount ?: 0L
+        val close = when {
+            amount != 0L -> priceTomans - amount
+            change24hPercent != 0.0 && change24hPercent > -100.0 ->
+                Math.round(priceTomans / (1.0 + change24hPercent / 100.0))
+            else -> priceTomans
+        }
+        return close.takeIf { it > 0 }
+    }
+
+    /**
      * Whether the price movement is economically favorable in Iranian markets.
      * Currencies & Gold: Decreasing price (cooling inflation / strengthening Rial) is favorable (Green).
      * Cryptocurrencies: Increasing price is favorable (Green).

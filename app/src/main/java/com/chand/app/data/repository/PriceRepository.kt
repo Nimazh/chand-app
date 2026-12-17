@@ -100,10 +100,7 @@ class PriceRepository(
                 workerQuotes.forEach { (id, quote) ->
                     val base = incomingWithCorePrices[id] ?: cached.find { it.id == id }
                         ?: PriceCatalog.all.first { it.id == id }
-                    incomingWithCorePrices[id] = base.copy(
-                        priceTomans = quote.priceTomans,
-                        lastUpdatedEpochMs = quote.fetchedAtEpochMs
-                    )
+                    incomingWithCorePrices[id] = base.withLatestPrice(quote.priceTomans, quote.fetchedAtEpochMs)
                 }
 
                 val currentMap = cached.associateBy { it.id }.toMutableMap()
@@ -159,11 +156,8 @@ class PriceRepository(
                 quotes.forEach { quote ->
                     val base = currentMap[quote.id] ?: PriceCatalog.all.first { it.id == quote.id }
                     if (base.priceTomans != quote.priceTomans) {
-                        val updated = base.copy(
-                            priceTomans = quote.priceTomans,
-                            lastUpdatedEpochMs = quote.fetchedAtEpochMs,
-                            isFavorite = quote.id in favorites
-                        )
+                        val updated = base.withLatestPrice(quote.priceTomans, quote.fetchedAtEpochMs)
+                            .copy(isFavorite = quote.id in favorites)
                         currentMap[quote.id] = updated.copy(
                             sparklinePoints = mergeObservedPrices(updated, base)
                         )

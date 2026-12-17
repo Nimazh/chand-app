@@ -50,6 +50,23 @@ async function fetchPrices() {
   throw lastError ?? new Error("All price sources failed");
 }
 
+// The cron refreshes prices about once a minute and the app polls every 30 s per open screen, so serving one
+// snapshot per isolate for 30 s keeps D1 reads flat as users grow. The Cache API is not used because it is
+// unavailable on workers.dev hostnames.
+const CACHE_SECONDS = 30;
+let cachedSnapshot = null; // { body, expiresAt }
+
+async function readPrices(env) {
+  const now = Date.now();
+  if (cachedSnapshot && cachedSnapshot.expiresAt > now) return cachedSnapshot.body;
+  const result = await env.DB.prepare(
+    "SELECT id, price_toman, source, fetched_at, source_time FROM latest_prices ORDER BY id",
+  ).all();
+  const body = JSON.stringify({ prices: result.results });
+  cachedSnapshot = { body, expiresAt: now + CACHE_SECONDS * 1000 };
+  return body;
+}
+
 async function updatePrices(env) {
   const prices = await fetchPrices();
   const fetchedAt = new Date().toISOString();
@@ -67,6 +84,7 @@ async function updatePrices(env) {
       env.DB.prepare(statement).bind(id, price_toman, fetchedAt),
     ),
   );
+  cachedSnapshot = null;
   console.log(`Stored ${prices.length} prices at ${fetchedAt}`);
 }
 
@@ -78,13 +96,12 @@ export default {
     if (request.method !== "GET") {
       return new Response("Method not allowed", { status: 405 });
     }
-    const result = await env.DB.prepare(
-      "SELECT id, price_toman, source, fetched_at, source_time FROM latest_prices ORDER BY id",
-    ).all();
-    return Response.json(
-      { prices: result.results },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return new Response(await readPrices(env), {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": `public, max-age=${CACHE_SECONDS}`,
+      },
+    });
   },
 
   async scheduled(_controller, env) {
